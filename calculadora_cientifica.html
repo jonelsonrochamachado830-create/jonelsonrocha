@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>Calc — Jonelson</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:#000;overflow:hidden;}
+  body{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:'Share Tech Mono',monospace;
+  }
+
+  #app{
+    width:100%;max-width:420px;height:100vh;
+    background:#080c10;
+    display:flex;flex-direction:column;
+    position:relative;overflow:hidden;
+  }
+
+  /* GRID BG */
+  #app::before{
+    content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);
+    background-size:32px 32px;
+  }
+
+  /* DISPLAY */
+  #display{
+    position:relative;z-index:1;
+    background:rgba(0,0,0,0.6);
+    border-bottom:1px solid #1e2d3d;
+    padding:env(safe-area-inset-top,16px) 20px 16px;
+    flex-shrink:0;
+    min-height:160px;
+    display:flex;flex-direction:column;justify-content:flex-end;
+  }
+
+  #angle-mode{
+    position:absolute;top:12px;right:16px;
+    font-size:10px;color:#445566;letter-spacing:2px;
+    background:rgba(0,229,255,0.08);
+    border:1px solid rgba(0,229,255,0.2);
+    border-radius:4px;padding:3px 8px;cursor:pointer;
+    transition:color .2s,border-color .2s;
+  }
+  #angle-mode:hover{color:#00e5ff;border-color:#00e5ff;}
+
+  #mem-ind{
+    position:absolute;top:12px;left:16px;
+    font-size:10px;color:#7b61ff;letter-spacing:2px;
+    opacity:0;transition:opacity .3s;
+  }
+  #mem-ind.show{opacity:1;}
+
+  #expr{
+    font-size:13px;color:#445566;
+    min-height:20px;word-break:break-all;
+    text-align:right;margin-bottom:6px;
+    max-height:40px;overflow:hidden;
+  }
+  #result{
+    font-size:48px;font-weight:bold;
+    color:#00e5ff;text-align:right;
+    word-break:break-all;line-height:1;
+    transition:font-size .1s;
+  }
+  #result.long{font-size:28px;}
+
+  /* MODE BAR */
+  #mode-bar{
+    position:relative;z-index:1;
+    display:flex;background:#040810;
+    border-bottom:1px solid #1e2d3d;flex-shrink:0;
+  }
+  .mode-btn{
+    flex:1;padding:10px 4px;font-size:10px;
+    font-family:'Share Tech Mono',monospace;
+    color:#445566;background:transparent;border:none;cursor:pointer;
+    letter-spacing:2px;transition:color .2s;
+    border-bottom:2px solid transparent;
+  }
+  .mode-btn.active{color:#00e5ff;border-bottom-color:#00e5ff;}
+  .mode-btn:hover{color:#aaddff;}
+
+  /* KEYS */
+  #keys{
+    position:relative;z-index:1;
+    flex:1;display:grid;gap:1px;
+    background:#1e2d3d;overflow:hidden;
+  }
+
+  .k{
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Share Tech Mono',monospace;
+    font-size:15px;font-weight:500;
+    border:none;outline:none;cursor:pointer;
+    transition:filter .08s;
+    min-height:0;
+  }
+  .k:active{filter:brightness(1.5);}
+
+  .k-num{background:#0d1520;color:#cdd9e5;}
+  .k-num:hover{background:#111e2c;}
+  .k-op{background:#0a1422;color:#7b61ff;}
+  .k-op:hover{background:#0f1c30;}
+  .k-fn{background:#070f0c;color:#00cc88;}
+  .k-fn:hover{background:#0c1a15;}
+  .k-eq{background:#00e5ff;color:#000;font-weight:700;font-size:18px;}
+  .k-eq:hover{background:#33eeff;}
+  .k-clear{background:#140808;color:#ff5555;}
+  .k-clear:hover{background:#1c0c0c;}
+  .k-del{background:#0d0d08;color:#ffaa44;}
+  .k-del:hover{background:#181508;}
+  .k-mem{background:#0a0a16;color:#aa88ff;}
+  .k-mem:hover{background:#111120;}
+
+  /* HISTORY */
+  #hist{
+    position:relative;z-index:1;
+    border-top:1px solid #1e2d3d;
+    max-height:100px;overflow-y:auto;
+    background:#040810;flex-shrink:0;
+    padding:4px 8px;
+    padding-bottom:env(safe-area-inset-bottom,4px);
+  }
+  #hist:empty{display:none;}
+  .hist-item{
+    font-size:11px;color:#445566;padding:4px 0;
+    border-bottom:1px solid #0d1520;cursor:pointer;
+    text-align:right;display:flex;justify-content:space-between;
+    transition:color .15s;
+  }
+  .hist-item:last-child{border-bottom:none;}
+  .hist-item:hover{color:#00e5ff;}
+  .hist-item .hi-expr{color:#334455;font-size:10px;}
+  .hist-item .hi-res{color:#00cc88;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="display">
+    <div id="mem-ind">M</div>
+    <div id="angle-mode" onclick="toggleAngle()">DEG</div>
+    <div id="expr"></div>
+    <div id="result">0</div>
+  </div>
+
+  <div id="mode-bar">
+    <button class="mode-btn active" onclick="setMode('basic')">BÁSICO</button>
+    <button class="mode-btn" onclick="setMode('sci')">CIENTÍFICO</button>
+    <button class="mode-btn" onclick="setMode('mem')">MEMÓRIA</button>
+    <button class="mode-btn" onclick="setMode('prog')">PROG</button>
+  </div>
+
+  <div id="keys"></div>
+  <div id="hist"></div>
+</div>
+
+<script>
+(function(){
+  let expr='', result='0', history=[], mode='basic';
+  let angleMode='deg', memory=0, lastResult='0';
+
+  const layouts = {
+    basic: {
+      cols: 4,
+      keys: [
+        ['C','k-clear'],['⌫','k-del'],['%','k-op'],['÷','k-op'],
+        ['7','k-num'],['8','k-num'],['9','k-num'],['×','k-op'],
+        ['4','k-num'],['5','k-num'],['6','k-num'],['−','k-op'],
+        ['1','k-num'],['2','k-num'],['3','k-num'],['+','k-op'],
+        ['±','k-op'],['0','k-num'],['.',  'k-num'],['=','k-eq'],
+      ]
+    },
+    sci: {
+      cols: 5,
+      keys: [
+        ['sin','k-fn'],['cos','k-fn'],['tan','k-fn'],['log','k-fn'],['ln','k-fn'],
+        ['sin⁻¹','k-fn'],['cos⁻¹','k-fn'],['tan⁻¹','k-fn'],['√','k-fn'],['∛','k-fn'],
+        ['x²','k-fn'],['xʸ','k-fn'],['π','k-fn'],['e','k-fn'],['x!','k-fn'],
+        ['(','k-op'],[')','k-op'],['EE','k-fn'],['1/x','k-fn'],['ANS','k-fn'],
+        ['C','k-clear'],['⌫','k-del'],['%','k-op'],['÷','k-op'],['×','k-op'],
+        ['7','k-num'],['8','k-num'],['9','k-num'],['−','k-op'],['+','k-op'],
+        ['4','k-num'],['5','k-num'],['6','k-num'],['±','k-op'],['=','k-eq'],
+        ['1','k-num'],['2','k-num'],['3','k-num'],['0','k-num'],['.',  'k-num'],
+      ]
+    },
+    mem: {
+      cols: 4,
+      keys: [
+        ['MC','k-mem'],['MR','k-mem'],['M+','k-mem'],['M−','k-mem'],
+        ['MS','k-mem'],['√','k-fn'],['x²','k-fn'],['1/x','k-fn'],
+        ['C','k-clear'],['⌫','k-del'],['%','k-op'],['÷','k-op'],
+        ['7','k-num'],['8','k-num'],['9','k-num'],['×','k-op'],
+        ['4','k-num'],['5','k-num'],['6','k-num'],['−','k-op'],
+        ['1','k-num'],['2','k-num'],['3','k-num'],['+','k-op'],
+        ['±','k-op'],['0','k-num'],['.',  'k-num'],['=','k-eq'],
+      ]
+    },
+    prog: {
+      cols: 5,
+      keys: [
+        ['HEX','k-fn'],['DEC','k-fn'],['OCT','k-fn'],['BIN','k-fn'],['NOT','k-fn'],
+        ['A','k-num'],['B','k-num'],['C','k-num'],['D','k-num'],['E'],
+        ['F','k-num'],['AND','k-op'],['OR','k-op'],['XOR','k-op'],['<<','k-op'],
+        ['CLR','k-clear'],['⌫','k-del'],['>>','k-op'],['÷','k-op'],['×','k-op'],
+        ['7','k-num'],['8','k-num'],['9','k-num'],['−','k-op'],['+','k-op'],
+        ['4','k-num'],['5','k-num'],['6','k-num'],['(',  'k-op'],[')',  'k-op'],
+        ['1','k-num'],['2','k-num'],['3','k-num'],['0','k-num'],['=','k-eq'],
+      ]
+    },
+  };
+
+  function toRad(a){ return angleMode==='deg'?a*(Math.PI/180):a; }
+  function toDeg(a){ return angleMode==='deg'?a*(180/Math.PI):a; }
+  function fact(n){ if(n<0||!Number.isInteger(n)) return NaN; if(n===0||n===1) return 1; let r=1; for(let i=2;i<=n;i++) r*=i; return r; }
+
+  function evaluate(e){
+    try{
+      let s = e
+        .replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-')
+        .replace(/π/g,'(Math.PI)').replace(/\be\b/g,'(Math.E)');
+      const r = Function('"use strict";return ('+s+')')();
+      if(!isFinite(r)) return 'Erro';
+      const rounded = parseFloat(r.toPrecision(12));
+      return String(rounded);
+    }catch(err){ return 'Erro'; }
+  }
+
+  function updateDisplay(){
+    const re = document.getElementById('result');
+    re.textContent = result;
+    re.className = result.length > 12 ? 'long' : '';
+    document.getElementById('expr').textContent = expr;
+    const mi = document.getElementById('mem-ind');
+    mi.className = memory !== 0 ? 'show' : '';
+  }
+
+  function addToHistory(e,r){
+    history.unshift({e,r});
+    if(history.length>15) history.pop();
+    renderHist();
+  }
+
+  function renderHist(){
+    const h = document.getElementById('hist');
+    h.innerHTML = history.map(({e,r},i)=>
+      `<div class="hist-item" onclick="useHist(${i})">
+        <span class="hi-expr">${e}</span>
+        <span class="hi-res">${r}</span>
+      </div>`
+    ).join('');
+  }
+
+  window.useHist = function(i){ expr+=history[i].r; result=evaluate(expr)||history[i].r; updateDisplay(); };
+
+  function press(k){
+    if(k==='C'||k==='CLR'){ expr=''; result='0'; updateDisplay(); return; }
+    if(k==='⌫'){ expr=expr.slice(0,-1); result=expr?evaluate(expr)||'0':'0'; updateDisplay(); return; }
+
+    if(k==='='){
+      if(!expr) return;
+      const r=evaluate(expr);
+      if(r!=='Erro') lastResult=r;
+      addToHistory(expr,r);
+      result=r; expr=''; updateDisplay(); return;
+    }
+
+    // Memory
+    if(k==='MC'){ memory=0; updateDisplay(); return; }
+    if(k==='MR'){ expr+=String(memory); result=evaluate(expr)||String(memory); updateDisplay(); return; }
+    if(k==='MS'){ memory=parseFloat(evaluate(expr)||result)||0; updateDisplay(); return; }
+    if(k==='M+'){ memory+=parseFloat(evaluate(expr)||result)||0; updateDisplay(); return; }
+    if(k==='M−'){ memory-=parseFloat(evaluate(expr)||result)||0; updateDisplay(); return; }
+
+    // Functions
+    if(k==='sin'){   expr+='Math.sin('+toRad(1)+'*'; expr=expr.replace(String(toRad(1))+'*',''); expr+='Math.sin(Math.PI/180*'; }
+    else if(k==='cos'){  expr+='Math.cos(Math.PI/180*'; }
+    else if(k==='tan'){  expr+='Math.tan(Math.PI/180*'; }
+    else if(k==='sin⁻¹'){ expr+='(180/Math.PI*Math.asin('; }
+    else if(k==='cos⁻¹'){ expr+='(180/Math.PI*Math.acos('; }
+    else if(k==='tan⁻¹'){ expr+='(180/Math.PI*Math.atan('; }
+    else if(k==='log'){  expr+='Math.log10('; }
+    else if(k==='ln'){   expr+='Math.log('; }
+    else if(k==='√'){    expr+='Math.sqrt('; }
+    else if(k==='∛'){    expr+='Math.cbrt('; }
+    else if(k==='x²'){   expr+='**2'; }
+    else if(k==='xʸ'){   expr+='**'; }
+    else if(k==='1/x'){  expr='1/('+expr+')'; }
+    else if(k==='x!'){
+      const n=parseFloat(evaluate(expr));
+      result=String(fact(n)); expr=''; updateDisplay(); return;
+    }
+    else if(k==='EE'){  expr+='*10**'; }
+    else if(k==='ANS'){ expr+=lastResult; }
+    else if(k==='π'){   expr+='π'; }
+    else if(k==='e'){   expr+='e'; }
+    else if(k==='±'){   expr=expr.startsWith('-')?expr.slice(1):'-'+expr; }
+    // Prog
+    else if(k==='AND'){  expr+='&'; }
+    else if(k==='OR'){   expr+='|'; }
+    else if(k==='XOR'){  expr+='^'; }
+    else if(k==='NOT'){  expr='~('+expr+')'; }
+    else if(k==='<<'){  expr+='<<'; }
+    else if(k==='>>'){  expr+='>>'; }
+    else if(k==='HEX'){ try{ result='0x'+parseInt(evaluate(expr)).toString(16).toUpperCase(); expr=''; updateDisplay(); return; }catch(e){} }
+    else if(k==='OCT'){ try{ result='0o'+parseInt(evaluate(expr)).toString(8); expr=''; updateDisplay(); return; }catch(e){} }
+    else if(k==='BIN'){ try{ result='0b'+parseInt(evaluate(expr)).toString(2); expr=''; updateDisplay(); return; }catch(e){} }
+    else if(k==='DEC'){ try{ result=String(parseInt(evaluate(expr),16)||parseInt(evaluate(expr))); expr=''; updateDisplay(); return; }catch(e){} }
+    else { expr+=k; }
+
+    result = expr?(evaluate(expr)||'...'):'0';
+    updateDisplay();
+  }
+
+  function renderKeys(){
+    const layout = layouts[mode];
+    const grid = document.getElementById('keys');
+    grid.style.gridTemplateColumns = `repeat(${layout.cols},1fr)`;
+    grid.innerHTML='';
+    layout.keys.forEach(([label,cls])=>{
+      const b=document.createElement('button');
+      b.className='k '+(cls||'k-num');
+      b.textContent=label;
+      b.addEventListener('click',()=>press(label));
+      grid.appendChild(b);
+    });
+  }
+
+  window.setMode = function(m){
+    mode=m;
+    document.querySelectorAll('.mode-btn').forEach((b,i)=>{
+      b.classList.toggle('active',['basic','sci','mem','prog'][i]===m);
+    });
+    renderKeys();
+    expr=''; result='0'; updateDisplay();
+  };
+
+  window.toggleAngle = function(){
+    angleMode = angleMode==='deg'?'rad':'deg';
+    document.getElementById('angle-mode').textContent=angleMode.toUpperCase();
+  };
+
+  // Teclado físico
+  document.addEventListener('keydown',e=>{
+    const map={
+      'Enter':'=','Backspace':'⌫','Escape':'C',
+      '*':'×','/':'÷','-':'−','p':'π','E':'EE',
+    };
+    const k = map[e.key]||e.key;
+    if('0123456789.+-×÷−%()=⌫C'.includes(k)||map[e.key]) press(k);
+  });
+
+  renderKeys();
+  updateDisplay();
+})();
+</script>
+</body>
+</html>
